@@ -1,0 +1,138 @@
+<div class="discount-generator-block" style="text-align: {{ block.settings.alignment }}; padding: 20px; margin: 10px 0; background-color: {{ block.settings.bg_color }}; border-radius: 8px;">
+  {% if block.settings.heading != blank %}
+    <h3 style="color: {{ block.settings.text_color }}; margin-bottom: 10px;">{{ block.settings.heading }}</h3>
+  {% endif %}
+  
+  <p style="color: {{ block.settings.text_color }}; margin-bottom: 20px;">
+    {{ block.settings.subtext }}
+  </p>
+
+  <button 
+    id="generate-discount-btn-{{ block.id }}"
+    style="background-color: {{ block.settings.btn_color }}; color: {{ block.settings.btn_text_color }}; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; transition: opacity 0.2s;"
+    onmouseover="this.style.opacity='0.8'"
+    onmouseout="this.style.opacity='1'"
+  >
+    {{ block.settings.btn_label }}
+  </button>
+
+  <div id="discount-result-{{ block.id }}" style="margin-top: 20px; display: none;">
+    <div style="padding: 15px; border: 2px dashed {{ block.settings.btn_color }}; border-radius: 6px; background-color: rgba(255,255,255,0.5);">
+      <p style="margin: 0; font-size: 0.9em; color: {{ block.settings.text_color }};">Your 10% off code:</p>
+      <strong id="discount-code-text-{{ block.id }}" style="font-size: 1.5em; letter-spacing: 2px; color: {{ block.settings.text_color }};"></strong>
+    </div>
+  </div>
+  
+  <p id="discount-error-{{ block.id }}" style="color: #d82c0d; margin-top: 10px; display: none;"></p>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const btn = document.getElementById('generate-discount-btn-{{ block.id }}');
+    const resultDiv = document.getElementById('discount-result-{{ block.id }}');
+    const codeText = document.getElementById('discount-code-text-{{ block.id }}');
+    const errorText = document.getElementById('discount-error-{{ block.id }}');
+
+    if (btn) {
+      btn.addEventListener('click', function() {
+        // Disable button while loading
+        const originalText = btn.innerText;
+        btn.innerText = 'Generating...';
+        btn.disabled = true;
+        btn.style.opacity = '0.5';
+        
+        errorText.style.display = 'none';
+
+        fetch('/apps/discount-generator', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          }
+        })
+        .then(response => response.json().then(data => ({ status: response.status, body: data })))
+        .then(({ status, body }) => {
+          if (status >= 200 && status < 300) {
+            codeText.innerText = body.discountCode;
+            resultDiv.style.display = 'block';
+            btn.style.display = 'none'; // Hide button after success
+          } else {
+            throw new Error(body.error || 'Failed to generate discount');
+          }
+        })
+        .catch(error => {
+          console.error('Error generating discount:', error);
+          errorText.innerText = error.message;
+          errorText.style.display = 'block';
+          
+          // Re-enable button on error
+          btn.innerText = originalText;
+          btn.disabled = false;
+          btn.style.opacity = '1';
+        });
+      });
+    }
+  });
+</script>
+
+{% schema %}
+{
+  "name": "Discount Generator",
+  "target": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Get 10% Off Your Order!"
+    },
+    {
+      "type": "textarea",
+      "id": "subtext",
+      "label": "Subtext",
+      "default": "Click below to generate a unique, one-time use 10% discount code."
+    },
+    {
+      "type": "text",
+      "id": "btn_label",
+      "label": "Button Label",
+      "default": "Generate Discount"
+    },
+    {
+      "type": "select",
+      "id": "alignment",
+      "label": "Alignment",
+      "options": [
+        { "value": "left", "label": "Left" },
+        { "value": "center", "label": "Center" },
+        { "value": "right", "label": "Right" }
+      ],
+      "default": "center"
+    },
+    {
+      "type": "color",
+      "id": "bg_color",
+      "label": "Background Color",
+      "default": "#f4f6f8"
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Text Color",
+      "default": "#202223"
+    },
+    {
+      "type": "color",
+      "id": "btn_color",
+      "label": "Button Color",
+      "default": "#000000"
+    },
+    {
+      "type": "color",
+      "id": "btn_text_color",
+      "label": "Button Text Color",
+      "default": "#ffffff"
+    }
+  ]
+}
+{% endschema %}
